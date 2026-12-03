@@ -1,0 +1,9 @@
+
+WINDOW_WIDTH = 960
+WINDOW_HEIGHT = 640
+
+GAME_TITLE = "MazeTre - Dark Dungeon"
+
+FPS = 60
+
+TILE_SIZE = 32
