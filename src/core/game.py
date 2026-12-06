@@ -1,4 +1,5 @@
 
+import random
 import pygame
 from pygame.locals import DOUBLEBUF, OPENGL
 
@@ -56,6 +57,13 @@ class Game:
 
         self.keys_collected = 0
         self.treasures_collected = 0
+
+        # Spikes (D) & Exit (E)
+        self.spikes = []
+        self.spike_timer = 0.0
+        self.spikes_active = True
+        self.spike_interval = 0.8
+        self.spike_cooldown = 0.0
 
         # Puzzle
         self.puzzle = None
@@ -326,7 +334,8 @@ class Game:
         self.level_manager = LevelManager(
             self.tilemap,
             self.respawn_system,
-            self.life_system
+            self.life_system,
+            on_level_reset=self.build_level_entities
         )
 
         self.life_system.level_manager = self.level_manager
@@ -341,35 +350,10 @@ class Game:
         )
 
         # ======================================
-        # INITIALIZE TREASURES
+        # INITIALIZE LEVEL ENTITIES
         # ======================================
 
-        self.treasures = [
-
-            Treasure(
-                self.renderer,
-                self.tilemap,
-                self.treasure_textures["closed"],
-                5, 1,
-                Treasure.COLLECTION
-            ),
-
-            Treasure(
-                self.renderer,
-                self.tilemap,
-                self.treasure_textures["closed"],
-                15, 3,
-                Treasure.KEY
-            ),
-
-            Treasure(
-                self.renderer,
-                self.tilemap,
-                self.treasure_textures["closed"],
-                17, 12,
-                Treasure.TRAP
-            )
-        ]
+        self.build_level_entities()
 
         print("[TREASURE] Treasure System: Ready")
 
@@ -546,7 +530,84 @@ class Game:
     # UPDATE
     # ==========================================
  
+    def build_level_entities(self):
+
+        # Spawn player at S
+        sx, sy = self.tilemap.start_pos
+        self.respawn_system.spawn_x = sx
+        self.respawn_system.spawn_y = sy
+        self.respawn_system.respawn_player()
+
+        # Reset level counters
+        self.keys_collected = 0
+        self.treasures_collected = 0
+        self.active_treasure = None
+
+        # Build treasures: M = TRAP, T = 1 random KEY + rest COLLECTION
+        self.treasures = []
+        for mx, my in self.tilemap.monster_positions:
+            self.treasures.append(
+                Treasure(
+                    self.renderer,
+                    self.tilemap,
+                    self.treasure_textures["closed"],
+                    mx, my,
+                    Treasure.TRAP
+                )
+            )
+
+        t_positions = list(self.tilemap.treasure_positions)
+        random.shuffle(t_positions)
+        for idx, (tx, ty) in enumerate(t_positions):
+            t_type = Treasure.KEY if idx == 0 else Treasure.COLLECTION
+            self.treasures.append(
+                Treasure(
+                    self.renderer,
+                    self.tilemap,
+                    self.treasure_textures["closed"],
+                    tx, ty,
+                    t_type
+                )
+            )
+
+        # Build spikes (D)
+        self.spikes = list(self.tilemap.spike_positions)
+        self.spike_timer = 0.0
+        self.spikes_active = True
+        self.spike_cooldown = 0.0
+
     def update(self, delta_time):
+
+        # Update spike 0.8s toggle
+        self.spike_timer += delta_time
+        if self.spike_timer >= self.spike_interval:
+            self.spike_timer -= self.spike_interval
+            self.spikes_active = not self.spikes_active
+
+        if self.spike_cooldown > 0.0:
+            self.spike_cooldown = max(0.0, self.spike_cooldown - delta_time)
+
+        # Check spike collision when active and not in puzzle
+        if not self.puzzle.active and self.spikes_active and self.spike_cooldown <= 0.0:
+            for sp_x, sp_y in self.spikes:
+                scr_x, scr_y = self.tilemap.world_to_screen(sp_x, sp_y)
+                if self.player.grid_x == scr_x and self.player.grid_y == scr_y:
+                    self.spike_cooldown = 1.0
+                    self.handle_life_loss("Hit spike trap")
+                    return
+
+        # Check exit collision (requires at least 1 key)
+        if not self.puzzle.active and self.tilemap.exit_pos is not None and self.keys_collected > 0:
+            ex_x, ex_y = self.tilemap.world_to_screen(*self.tilemap.exit_pos)
+            if self.player.grid_x == ex_x and self.player.grid_y == ex_y:
+                if self.level_manager.current_level < self.level_manager.max_level:
+                    next_lvl = self.level_manager.current_level + 1
+                    print(f"[LEVEL] Advancing to Level {next_lvl}!")
+                    self.level_manager.set_level(next_lvl)
+                else:
+                    print("[GAME] All 3 levels completed! Restarting from Level 1.")
+                    self.level_manager.set_level(1)
+                return
 
         # Update timer hanya ketika puzzle masih aktif
         result = None
@@ -628,6 +689,31 @@ class Game:
 
         # Draw maze
         self.tilemap.draw()
+
+        # Draw exit door (E)
+        if self.tilemap.exit_pos is not None:
+            ex_x, ex_y = self.tilemap.world_to_screen(*self.tilemap.exit_pos)
+            px = self.tilemap.offset_x + ex_x * self.tilemap.tile_size
+            py = self.tilemap.offset_y + ex_y * self.tilemap.tile_size
+            self.renderer.draw_texture(
+                self.puzzle_card_textures["door"],
+                px, py,
+                self.tilemap.tile_size,
+                self.tilemap.tile_size
+            )
+
+        # Draw active spikes (D)
+        if self.spikes_active:
+            for sp_x, sp_y in self.spikes:
+                scr_x, scr_y = self.tilemap.world_to_screen(sp_x, sp_y)
+                px = self.tilemap.offset_x + scr_x * self.tilemap.tile_size
+                py = self.tilemap.offset_y + scr_y * self.tilemap.tile_size
+                self.renderer.draw_texture(
+                    self.puzzle_card_textures["trap"],
+                    px, py,
+                    self.tilemap.tile_size,
+                    self.tilemap.tile_size
+                )
 
         # Draw treasures
         for treasure in self.treasures:

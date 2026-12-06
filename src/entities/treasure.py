@@ -132,20 +132,22 @@ class Treasure:
             self.grid_y
         )
 
+        tile_size = self.tilemap.tile_size
+
         screen_x = (
             self.tilemap.offset_x +
-            screen_col * self.tile_size
+            screen_col * tile_size
         )
 
         screen_y = (
             self.tilemap.offset_y +
-            screen_row * self.tile_size
+            screen_row * tile_size
         )
 
         self.renderer.draw_texture(
             self.texture,
             screen_x,
             screen_y,
-            self.tile_size,
-            self.tile_size
+            tile_size,
+            tile_size
         )

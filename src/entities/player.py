@@ -49,14 +49,16 @@ class Player:
 
     def draw(self):
 
+        tile_size = self.tilemap.tile_size
+
         screen_x = (
             self.tilemap.offset_x +
-            self.grid_x * self.tile_size
+            self.grid_x * tile_size
         )
 
         screen_y = (
             self.tilemap.offset_y +
-            self.grid_y * self.tile_size
+            self.grid_y * tile_size
         )
 
         texture = self.textures.get(self.direction)
@@ -69,6 +71,6 @@ class Player:
             texture,
             screen_x,
             screen_y,
-            self.tile_size,
-            self.tile_size
+            tile_size,
+            tile_size
         )

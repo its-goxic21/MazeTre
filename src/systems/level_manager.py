@@ -1,14 +1,15 @@
 
 class LevelManager:
 
-    def __init__(self, tilemap, respawn_system, life_system):
+    def __init__(self, tilemap, respawn_system, life_system, on_level_reset=None):
 
         self.tilemap = tilemap
         self.respawn_system = respawn_system
         self.life_system = life_system
+        self.on_level_reset = on_level_reset
 
         self.current_level = 1
-        self.max_level = 1
+        self.max_level = 3
 
         print("[LEVEL] Level Manager initialized!")
 
@@ -33,8 +34,8 @@ class LevelManager:
 
     def reset_current_level(self):
 
-        # Reset maze
-        self.tilemap.grid = self.tilemap.create_maze()
+        # Reset maze for current level
+        self.tilemap.load_level(self.current_level)
 
         # Reset rotation
         self.tilemap.rotation = 0
@@ -45,6 +46,9 @@ class LevelManager:
 
         # Restore lives
         self.life_system.reset_lives()
+
+        if self.on_level_reset:
+            self.on_level_reset()
 
         print("[LEVEL] Reset complete!")
         print("[LEVEL] Current Level:", self.current_level)

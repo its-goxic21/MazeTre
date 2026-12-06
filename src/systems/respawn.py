@@ -10,8 +10,12 @@ class RespawnSystem:
 
     def respawn_player(self):
 
-        self.player.grid_x = self.spawn_x
-        self.player.grid_y = self.spawn_y
+        sx, sy = self.player.tilemap.world_to_screen(
+            self.spawn_x,
+            self.spawn_y
+        )
+        self.player.grid_x = sx
+        self.player.grid_y = sy
 
         self.player.direction = "down"
 

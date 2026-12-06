@@ -1,19 +1,20 @@
 
+from .levels import LEVEL_MAPS
+
+
 class TileMap:
 
     FLOOR = 0
     WALL = 1
 
-    def __init__(self, renderer, floor_texture, wall_textures):
+    def __init__(self, renderer, floor_texture, wall_textures, level=1):
 
         self.renderer = renderer
         self.floor_texture = floor_texture
         self.wall_textures = wall_textures
 
         self.tile_size = 32
-
-        self.width = 20
-        self.height = 15
+        self.current_level = level
 
         # Rotasi map: 0, 90, 180, 270
         self.rotation = 0
@@ -21,55 +22,53 @@ class TileMap:
         self.offset_x = 0
         self.offset_y = 0
 
-        self.grid = self.create_maze()
+        self.start_pos = (1, 1)
+        self.exit_pos = None
+        self.treasure_positions = []
+        self.monster_positions = []
+        self.spike_positions = []
+
+        self.grid = self.load_level(level)
 
         self.update_layout()
 
-    def create_maze(self):
+    def load_level(self, level):
+        self.current_level = level
+        rows = LEVEL_MAPS.get(level, LEVEL_MAPS[1])
+        self.height = len(rows)
+        self.width = len(rows[0]) if rows else 0
+
+        self.start_pos = (1, 1)
+        self.exit_pos = None
+        self.treasure_positions = []
+        self.monster_positions = []
+        self.spike_positions = []
 
         grid = []
-
-        for y in range(self.height):
-
+        for y, row_str in enumerate(rows):
             row = []
-
-            for x in range(self.width):
-
-                if (
-                    x == 0 or
-                    y == 0 or
-                    x == self.width - 1 or
-                    y == self.height - 1
-                ):
+            for x, ch in enumerate(row_str):
+                if ch == "#":
                     row.append(self.WALL)
-
                 else:
                     row.append(self.FLOOR)
-
+                    if ch == "S":
+                        self.start_pos = (x, y)
+                    elif ch == "E":
+                        self.exit_pos = (x, y)
+                    elif ch == "T":
+                        self.treasure_positions.append((x, y))
+                    elif ch == "M":
+                        self.monster_positions.append((x, y))
+                    elif ch == "D":
+                        self.spike_positions.append((x, y))
             grid.append(row)
 
-        walls = [
-            (3, 2), (4, 2), (5, 2), (6, 2),
-            (8, 2), (9, 2), (10, 2),
-            (3, 3), (6, 3), (10, 3),
-            (3, 4), (4, 4), (6, 4),
-            (6, 5), (7, 5), (8, 5),
-            (11, 5), (12, 5), (13, 5),
-            (3, 7), (4, 7), (5, 7),
-            (8, 7), (9, 7), (10, 7),
-            (13, 7), (14, 7),
-            (3, 8), (10, 8), (13, 8),
-            (3, 9), (4, 9), (5, 9),
-            (7, 9), (8, 9), (13, 9),
-            (7, 10), (13, 10),
-            (7, 11), (8, 11), (9, 11),
-            (12, 11), (13, 11)
-        ]
-
-        for x, y in walls:
-            grid[y][x] = self.WALL
-
+        self.grid = grid
         return grid
+
+    def create_maze(self):
+        return self.load_level(self.current_level)
 
     # Ukuran map setelah rotasi
     @property
@@ -89,6 +88,13 @@ class TileMap:
         return self.height
 
     def update_layout(self):
+
+        max_w = max(1, self.renderer.width - 32)
+        max_h = max(1, self.renderer.height - 64)
+        self.tile_size = max(
+            12,
+            min(32, max_w // self.screen_width, max_h // self.screen_height)
+        )
 
         map_pixel_width = (
             self.screen_width * self.tile_size
