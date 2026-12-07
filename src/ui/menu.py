@@ -308,11 +308,11 @@ class Menu:
                 "WASD / ARROW KEYS : Move around the dungeon",
                 "E                 : Interact with a treasure chest",
                 "Mouse click       : Select picture-matching cards",
-                "R                 : Rotate the maze and respawn",
                 "ESC               : Return to the previous screen",
                 "",
                 "Find a key, unlock the exit, and avoid traps.",
-                "Every treasure chest requires solving a puzzle."
+                "Every treasure chest requires solving a puzzle.",
+                "Good luck!"
             ]
 
             y = int(self.height * 0.34)
