@@ -1,4 +1,3 @@
-
 import random
 import pygame
 from pygame.locals import DOUBLEBUF, OPENGL
@@ -17,6 +16,7 @@ from systems.level_manager import LevelManager
 from systems.puzzle import Puzzle
 
 from ui.hud import HUD
+from ui.menu import Menu
 
 
 class Game:
@@ -71,6 +71,12 @@ class Game:
         # UI
         self.hud = None
         self.hud_textures = {}
+
+        # Menu states
+        # MAIN_MENU, HOW_TO_PLAY, PLAYING,
+        # PAUSED, GAME_OVER, VICTORY
+        self.menu = None
+        self.menu_state = "MAIN_MENU"
 
     # ==========================================
     # INITIALIZATION
@@ -334,8 +340,7 @@ class Game:
         self.level_manager = LevelManager(
             self.tilemap,
             self.respawn_system,
-            self.life_system,
-            on_level_reset=self.build_level_entities
+            self.life_system
         )
 
         self.life_system.level_manager = self.level_manager
@@ -348,6 +353,17 @@ class Game:
             self.renderer,
             self.hud_textures
         )
+
+        # ======================================
+        # INITIALIZE MENU
+        # ======================================
+
+        self.menu = Menu(
+            self.width,
+            self.height
+        )
+
+        self.menu_state = "MAIN_MENU"
 
         # ======================================
         # INITIALIZE LEVEL ENTITIES
@@ -390,18 +406,52 @@ class Game:
 
             if event.type == pygame.QUIT:
                 self.running = False
+                continue
 
-            elif event.type == pygame.KEYDOWN:
+            # ESC handling
+            if (
+                event.type == pygame.KEYDOWN
+                and event.key == pygame.K_ESCAPE
+            ):
 
-                if event.key == pygame.K_ESCAPE:
+                if self.menu_state == "MAIN_MENU":
                     self.running = False
-                    continue
 
-                # Jangan proses gerakan ketika puzzle aktif
+                elif self.menu_state == "HOW_TO_PLAY":
+                    self.menu_state = "MAIN_MENU"
+
+                elif self.menu_state == "PLAYING":
+                    self.menu_state = "PAUSED"
+
+                elif self.menu_state == "PAUSED":
+                    self.menu_state = "PLAYING"
+
+                continue
+
+            # Menu input
+            if self.menu_state != "PLAYING":
+
+                if (
+                    event.type == pygame.MOUSEBUTTONDOWN
+                    and event.button == 1
+                ):
+
+                    action = self.menu.handle_click(
+                        event.pos,
+                        self.menu_state
+                    )
+
+                    self.handle_menu_action(action)
+
+                continue
+
+            # Gameplay keyboard input
+            if event.type == pygame.KEYDOWN:
+
+                # Jangan proses gerakan ketika puzzle aktif.
                 if self.puzzle.active:
                     continue
 
-                # Player movement
                 if event.key in (pygame.K_w, pygame.K_UP):
                     self.player.move(0, -1)
 
@@ -414,17 +464,14 @@ class Game:
                 elif event.key in (pygame.K_d, pygame.K_RIGHT):
                     self.player.move(1, 0)
 
-                # Testing rotation
                 elif event.key == pygame.K_r:
                     self.rotation_system.rotate_and_respawn()
 
-                # Testing life loss
                 elif event.key == pygame.K_k:
                     self.handle_life_loss(
                         "Testing player death"
                     )
 
-                # Treasure interaction
                 elif event.key == pygame.K_e:
 
                     if self.active_treasure is not None:
@@ -440,24 +487,84 @@ class Game:
 
                                 self.puzzle.start()
 
-                                print("[PUZZLE] Picture Matching started!")
+                                print(
+                                    "[PUZZLE] Picture Matching started!"
+                                )
 
                                 break
 
-            # Puzzle card selection
+            # Gameplay mouse input
             elif event.type == pygame.MOUSEBUTTONDOWN:
 
-                if (
-                    event.button == 1
-                    and self.puzzle.active
-                ):
+                if event.button == 1 and self.puzzle.active:
+                    self.handle_puzzle_click(*event.pos)
+                if event.button == 1:
 
-                    mouse_x, mouse_y = event.pos
-
-                    self.handle_puzzle_click(
-                        mouse_x,
-                        mouse_y
+                    pause_rect = pygame.Rect(
+                        self.width - 55,
+                        25,
+                        36,
+                        36
                     )
+                
+                    if pause_rect.collidepoint(event.pos):
+                    
+                        self.menu_state = "PAUSED"
+                        continue
+                    
+    # ==========================================
+    # MENU ACTIONS
+    # ==========================================
+
+    def handle_menu_action(self, action):
+
+        if action is None:
+            return
+
+        if action == "PLAY":
+            self.start_new_game()
+
+        elif action == "HOW_TO_PLAY":
+            self.menu_state = "HOW_TO_PLAY"
+
+        elif action == "EXIT":
+            self.running = False
+
+        elif action == "RESUME":
+            self.menu_state = "PLAYING"
+
+        elif action == "RESTART":
+            self.restart_current_level()
+
+        elif action == "MAIN_MENU":
+            self.menu_state = "MAIN_MENU"
+
+        elif action == "RETRY":
+            self.restart_current_level()
+
+    def start_new_game(self):
+
+        self.level_manager.current_level = 1
+
+        self.restart_current_level()
+
+    def restart_current_level(self):
+
+        self.puzzle.close()
+
+        self.active_treasure = None
+
+        self.level_manager.reset_current_level()
+
+        self.build_level_entities()
+
+        self.menu_state = "PLAYING"
+
+        print("[GAME] Level restarted!")
+
+    # ==========================================
+    # PUZZLE INPUT
+    # ==========================================
 
     def handle_puzzle_click(self, mouse_x, mouse_y):
 
@@ -475,8 +582,8 @@ class Game:
         card_gap = self.puzzle.card_gap
 
         grid_width = (
-            card_width * 4 +
-            card_gap * 3
+            card_width * 4
+            + card_gap * 3
         )
 
         start_x = panel_x + (panel_width - grid_width) // 2
@@ -512,30 +619,30 @@ class Game:
 
         self.life_system.lose_life(reason)
 
-        # Game Over terjadi ketika nyawa terakhir habis
         if previous_lives == 1:
 
             self.puzzle.close()
+
             self.active_treasure = None
 
-            for treasure in self.treasures:
-                treasure.reset()
+            self.build_level_entities()
 
-            self.keys_collected = 0
-            self.treasures_collected = 0
+            self.menu_state = "GAME_OVER"
 
-            print("[GAME] Treasure and puzzle states reset!")
+            print("[GAME] Game Over menu opened.")
 
     # ==========================================
-    # UPDATE
+    # BUILD LEVEL ENTITIES
     # ==========================================
- 
+
     def build_level_entities(self):
 
         # Spawn player at S
         sx, sy = self.tilemap.start_pos
+
         self.respawn_system.spawn_x = sx
         self.respawn_system.spawn_y = sy
+
         self.respawn_system.respawn_player()
 
         # Reset level counters
@@ -543,141 +650,241 @@ class Game:
         self.treasures_collected = 0
         self.active_treasure = None
 
-        # Build treasures: M = TRAP, T = 1 random KEY + rest COLLECTION
+        # Build treasures: M = TRAP
+        # T = 1 random KEY + rest COLLECTION
         self.treasures = []
+
         for mx, my in self.tilemap.monster_positions:
+
             self.treasures.append(
                 Treasure(
                     self.renderer,
                     self.tilemap,
                     self.treasure_textures["closed"],
-                    mx, my,
+                    mx,
+                    my,
                     Treasure.TRAP
                 )
             )
 
-        t_positions = list(self.tilemap.treasure_positions)
+        t_positions = list(
+            self.tilemap.treasure_positions
+        )
+
         random.shuffle(t_positions)
+
         for idx, (tx, ty) in enumerate(t_positions):
-            t_type = Treasure.KEY if idx == 0 else Treasure.COLLECTION
+
+            t_type = (
+                Treasure.KEY
+                if idx == 0
+                else Treasure.COLLECTION
+            )
+
             self.treasures.append(
                 Treasure(
                     self.renderer,
                     self.tilemap,
                     self.treasure_textures["closed"],
-                    tx, ty,
+                    tx,
+                    ty,
                     t_type
                 )
             )
 
         # Build spikes (D)
-        self.spikes = list(self.tilemap.spike_positions)
+        self.spikes = list(
+            self.tilemap.spike_positions
+        )
+
         self.spike_timer = 0.0
         self.spikes_active = True
         self.spike_cooldown = 0.0
 
+    # ==========================================
+    # UPDATE
+    # ==========================================
+
     def update(self, delta_time):
+
+        if self.menu_state != "PLAYING":
+            return
 
         # Update spike 0.8s toggle
         self.spike_timer += delta_time
+
         if self.spike_timer >= self.spike_interval:
+
             self.spike_timer -= self.spike_interval
+
             self.spikes_active = not self.spikes_active
 
         if self.spike_cooldown > 0.0:
-            self.spike_cooldown = max(0.0, self.spike_cooldown - delta_time)
 
-        # Check spike collision when active and not in puzzle
-        if not self.puzzle.active and self.spikes_active and self.spike_cooldown <= 0.0:
+            self.spike_cooldown = max(
+                0.0,
+                self.spike_cooldown - delta_time
+            )
+
+        # Check spike collision
+        if (
+            not self.puzzle.active
+            and self.spikes_active
+            and self.spike_cooldown <= 0.0
+        ):
+
             for sp_x, sp_y in self.spikes:
-                scr_x, scr_y = self.tilemap.world_to_screen(sp_x, sp_y)
-                if self.player.grid_x == scr_x and self.player.grid_y == scr_y:
+
+                scr_x, scr_y = self.tilemap.world_to_screen(
+                    sp_x,
+                    sp_y
+                )
+
+                if (
+                    self.player.grid_x == scr_x
+                    and self.player.grid_y == scr_y
+                ):
+
                     self.spike_cooldown = 1.0
-                    self.handle_life_loss("Hit spike trap")
+
+                    self.handle_life_loss(
+                        "Hit spike trap"
+                    )
+
                     return
 
         # Check exit collision (requires at least 1 key)
-        if not self.puzzle.active and self.tilemap.exit_pos is not None and self.keys_collected > 0:
-            ex_x, ex_y = self.tilemap.world_to_screen(*self.tilemap.exit_pos)
-            if self.player.grid_x == ex_x and self.player.grid_y == ex_y:
-                if self.level_manager.current_level < self.level_manager.max_level:
-                    next_lvl = self.level_manager.current_level + 1
-                    print(f"[LEVEL] Advancing to Level {next_lvl}!")
+        if (
+            not self.puzzle.active
+            and self.tilemap.exit_pos is not None
+            and self.keys_collected > 0
+        ):
+
+            ex_x, ex_y = self.tilemap.world_to_screen(
+                *self.tilemap.exit_pos
+            )
+
+            if (
+                self.player.grid_x == ex_x
+                and self.player.grid_y == ex_y
+            ):
+
+                if (
+                    self.level_manager.current_level
+                    < self.level_manager.max_level
+                ):
+
+                    next_lvl = (
+                        self.level_manager.current_level + 1
+                    )
+
+                    print(
+                        f"[LEVEL] Advancing to Level {next_lvl}!"
+                    )
+
                     self.level_manager.set_level(next_lvl)
+
+                    self.build_level_entities()
+
                 else:
-                    print("[GAME] All 3 levels completed! Restarting from Level 1.")
-                    self.level_manager.set_level(1)
+
+                    print(
+                        "[GAME] Victory! All available levels completed."
+                    )
+
+                    self.puzzle.close()
+
+                    self.active_treasure = None
+
+                    self.menu_state = "VICTORY"
+
                 return
 
-        # Update timer hanya ketika puzzle masih aktif
+        # Update puzzle timer
         result = None
 
         if self.puzzle.active:
             result = self.puzzle.update(delta_time)
 
-    # ======================================
-    # PUZZLE FAILED
-    # ======================================
+        # ======================================
+        # PUZZLE FAILED
+        # ======================================
 
         if result == "failed" or self.puzzle.failed:
 
-            print("[PUZZLE] Picture Matching failed!")
+            print(
+                "[PUZZLE] Picture Matching failed!"
+            )
 
             if self.active_treasure is not None:
-                self.active_treasure.complete_puzzle(False)
+
+                self.active_treasure.complete_puzzle(
+                    False
+                )
 
             self.puzzle.close()
+
             self.active_treasure = None
 
-            self.handle_life_loss("Picture Matching failed")
+            self.handle_life_loss(
+                "Picture Matching failed"
+            )
 
             return
 
-    # ======================================
-    # PUZZLE SUCCESS
-    # ======================================
+        # ======================================
+        # PUZZLE SUCCESS
+        # ======================================
 
         if result == "success" or self.puzzle.completed:
-        
-            print("[PUZZLE] Picture Matching completed!")
-    
+
+            print(
+                "[PUZZLE] Picture Matching completed!"
+            )
+
             if self.active_treasure is not None:
-            
+
                 treasure = self.active_treasure
+
                 treasure.complete_puzzle(True)
-    
+
                 if treasure.treasure_type == "collection":
-                
+
                     self.treasures_collected += 1
-    
+
                     print(
                         "[GAME] Treasures collected:",
                         self.treasures_collected
                     )
-    
+
                 elif treasure.treasure_type == "key":
-                
+
                     self.keys_collected += 1
-    
+
                     print(
                         "[GAME] Keys collected:",
                         self.keys_collected
                     )
-    
-                elif treasure.treasure_type == "trap":
-                
-                    print("[GAME] Trap treasure activated!")
-    
-                    self.active_treasure = None
-                    self.puzzle.close()
-    
-                    self.handle_life_loss("Trap treasure activated")
-    
-                    return
-    
-            self.active_treasure = None
-            self.puzzle.close()
 
+                elif treasure.treasure_type == "trap":
+
+                    print(
+                        "[GAME] Trap treasure activated!"
+                    )
+
+                    self.active_treasure = None
+
+                    self.puzzle.close()
+
+                    self.handle_life_loss(
+                        "Trap treasure activated"
+                    )
+
+                    return
+
+            self.active_treasure = None
+
+            self.puzzle.close()
 
     # ==========================================
     # RENDER
@@ -687,52 +894,95 @@ class Game:
 
         self.renderer.clear()
 
-        # Draw maze
-        self.tilemap.draw()
+        # Render world during gameplay and overlays
+        if self.menu_state in (
+            "PLAYING",
+            "PAUSED",
+            "GAME_OVER",
+            "VICTORY"
+        ):
 
-        # Draw exit door (E)
-        if self.tilemap.exit_pos is not None:
-            ex_x, ex_y = self.tilemap.world_to_screen(*self.tilemap.exit_pos)
-            px = self.tilemap.offset_x + ex_x * self.tilemap.tile_size
-            py = self.tilemap.offset_y + ex_y * self.tilemap.tile_size
-            self.renderer.draw_texture(
-                self.puzzle_card_textures["door"],
-                px, py,
-                self.tilemap.tile_size,
-                self.tilemap.tile_size
-            )
+            self.tilemap.draw()
 
-        # Draw active spikes (D)
-        if self.spikes_active:
-            for sp_x, sp_y in self.spikes:
-                scr_x, scr_y = self.tilemap.world_to_screen(sp_x, sp_y)
-                px = self.tilemap.offset_x + scr_x * self.tilemap.tile_size
-                py = self.tilemap.offset_y + scr_y * self.tilemap.tile_size
+            # Exit
+            if self.tilemap.exit_pos is not None:
+
+                ex_x, ex_y = self.tilemap.world_to_screen(
+                    *self.tilemap.exit_pos
+                )
+
+                px = (
+                    self.tilemap.offset_x
+                    + ex_x * self.tilemap.tile_size
+                )
+
+                py = (
+                    self.tilemap.offset_y
+                    + ex_y * self.tilemap.tile_size
+                )
+
                 self.renderer.draw_texture(
-                    self.puzzle_card_textures["trap"],
-                    px, py,
+                    self.puzzle_card_textures["door"],
+                    px,
+                    py,
                     self.tilemap.tile_size,
                     self.tilemap.tile_size
                 )
 
-        # Draw treasures
-        for treasure in self.treasures:
-            treasure.draw()
+            # Spikes
+            if self.spikes_active:
 
-        # Draw player
-        self.player.draw()
+                for sp_x, sp_y in self.spikes:
 
-        # Draw HUD
-        self.hud.draw(
-            lives=self.life_system.lives,
-            level=self.level_manager.current_level,
-            keys=self.keys_collected,
-            treasures=self.treasures_collected
-        )
+                    scr_x, scr_y = self.tilemap.world_to_screen(
+                        sp_x,
+                        sp_y
+                    )
 
-        # Draw puzzle overlay
-        if self.puzzle.active:
-            self.puzzle.draw()
+                    px = (
+                        self.tilemap.offset_x
+                        + scr_x * self.tilemap.tile_size
+                    )
+
+                    py = (
+                        self.tilemap.offset_y
+                        + scr_y * self.tilemap.tile_size
+                    )
+
+                    self.renderer.draw_texture(
+                        self.puzzle_card_textures["trap"],
+                        px,
+                        py,
+                        self.tilemap.tile_size,
+                        self.tilemap.tile_size
+                    )
+
+            # Treasures
+            for treasure in self.treasures:
+                treasure.draw()
+
+            # Player
+            self.player.draw()
+
+            # HUD
+            self.hud.draw(
+                lives=self.life_system.lives,
+                level=self.level_manager.current_level,
+                keys=self.keys_collected,
+                treasures=self.treasures_collected
+            )
+
+            # Puzzle overlay
+            if (
+                self.puzzle.active
+                and self.menu_state == "PLAYING"
+            ):
+
+                self.puzzle.draw()
+
+        # Menu overlay
+        if self.menu_state != "PLAYING":
+            self.menu.draw(self.menu_state)
 
         pygame.display.flip()
 
@@ -748,9 +998,9 @@ class Game:
 
             while self.running:
 
-                delta_time = self.clock.tick(
-                    self.fps
-                ) / 1000.0
+                delta_time = (
+                    self.clock.tick(self.fps) / 1000.0
+                )
 
                 self.handle_events()
 
@@ -761,7 +1011,6 @@ class Game:
         finally:
 
             if self.assets is not None:
-
                 self.assets.unload_all()
 
             pygame.quit()

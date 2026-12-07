@@ -81,7 +81,14 @@ class Renderer:
         width,
         height,
         rotation=0
-    ):
+    ):  
+
+        glEnable(GL_BLEND)
+
+        glBlendFunc(
+            GL_SRC_ALPHA,
+            GL_ONE_MINUS_SRC_ALPHA
+        )
 
         glEnable(GL_TEXTURE_2D)
 
@@ -89,17 +96,14 @@ class Renderer:
 
         glColor4f(1, 1, 1, 1)
 
-        # Simpan transformasi sebelumnya
         glPushMatrix()
 
-        # Pindahkan titik rotasi ke tengah tile
         glTranslatef(
             x + width / 2,
             y + height / 2,
             0
         )
 
-        # Putar tekstur
         glRotatef(
             rotation,
             0,
@@ -110,32 +114,19 @@ class Renderer:
         glBegin(GL_QUADS)
 
         glTexCoord2f(0, 0)
-        glVertex2f(
-            -width / 2,
-            -height / 2
-        )
+        glVertex2f(-width / 2, -height / 2)
 
         glTexCoord2f(1, 0)
-        glVertex2f(
-            width / 2,
-            -height / 2
-        )
+        glVertex2f(width / 2, -height / 2)
 
         glTexCoord2f(1, 1)
-        glVertex2f(
-            width / 2,
-            height / 2
-        )
+        glVertex2f(width / 2, height / 2)
 
         glTexCoord2f(0, 1)
-        glVertex2f(
-            -width / 2,
-            height / 2
-        )
+        glVertex2f(-width / 2, height / 2)
 
         glEnd()
 
-        # Kembalikan transformasi
         glPopMatrix()
 
         texture.unbind()
