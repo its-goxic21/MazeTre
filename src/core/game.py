@@ -464,13 +464,6 @@ class Game:
                 elif event.key in (pygame.K_d, pygame.K_RIGHT):
                     self.player.move(1, 0)
 
-                elif event.key == pygame.K_r:
-                    self.rotation_system.rotate_and_respawn()
-
-                elif event.key == pygame.K_k:
-                    self.handle_life_loss(
-                        "Testing player death"
-                    )
 
                 elif event.key == pygame.K_e:
 
