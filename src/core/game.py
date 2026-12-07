@@ -1,3 +1,4 @@
+
 import random
 import pygame
 from pygame.locals import DOUBLEBUF, OPENGL
@@ -58,6 +59,12 @@ class Game:
         self.keys_collected = 0
         self.treasures_collected = 0
 
+        # Overall game statistics
+        self.total_retries = 0
+        self.total_deaths = 0
+        self.total_collections = 0
+        self.total_play_time = 0.0
+
         # Spikes (D) & Exit (E)
         self.spikes = []
         self.spike_timer = 0.0
@@ -74,7 +81,7 @@ class Game:
 
         # Menu states
         # MAIN_MENU, HOW_TO_PLAY, PLAYING,
-        # PAUSED, GAME_OVER, VICTORY
+        # PAUSED, GAME_OVER, VICTORY, STATISTICS
         self.menu = None
         self.menu_state = "MAIN_MENU"
 
@@ -464,7 +471,6 @@ class Game:
                 elif event.key in (pygame.K_d, pygame.K_RIGHT):
                     self.player.move(1, 0)
 
-
                 elif event.key == pygame.K_e:
 
                     if self.active_treasure is not None:
@@ -491,6 +497,7 @@ class Game:
 
                 if event.button == 1 and self.puzzle.active:
                     self.handle_puzzle_click(*event.pos)
+
                 if event.button == 1:
 
                     pause_rect = pygame.Rect(
@@ -499,12 +506,12 @@ class Game:
                         36,
                         36
                     )
-                
+
                     if pause_rect.collidepoint(event.pos):
-                    
+
                         self.menu_state = "PAUSED"
                         continue
-                    
+
     # ==========================================
     # MENU ACTIONS
     # ==========================================
@@ -527,19 +534,36 @@ class Game:
             self.menu_state = "PLAYING"
 
         elif action == "RESTART":
+            # Restart from pause does not count as Retry.
             self.restart_current_level()
 
         elif action == "MAIN_MENU":
             self.menu_state = "MAIN_MENU"
 
         elif action == "RETRY":
+            # Count only when the Retry button is pressed.
+            self.total_retries += 1
+
+            print(
+                "[STATS] Total retries:",
+                self.total_retries
+            )
+
             self.restart_current_level()
 
     def start_new_game(self):
 
+        # Reset overall statistics for a new run.
+        self.total_retries = 0
+        self.total_deaths = 0
+        self.total_collections = 0
+        self.total_play_time = 0.0
+
         self.level_manager.current_level = 1
 
         self.restart_current_level()
+
+        print("[STATS] New game statistics initialized!")
 
     def restart_current_level(self):
 
@@ -609,6 +633,14 @@ class Game:
     def handle_life_loss(self, reason):
 
         previous_lives = self.life_system.lives
+
+        # Count every lost life.
+        self.total_deaths += 1
+
+        print(
+            "[STATS] Total deaths:",
+            self.total_deaths
+        )
 
         self.life_system.lose_life(reason)
 
@@ -703,6 +735,10 @@ class Game:
         if self.menu_state != "PLAYING":
             return
 
+        # Count active gameplay time only.
+        # Pause and menu time are excluded.
+        self.total_play_time += delta_time
+
         # Update spike 0.8s toggle
         self.spike_timer += delta_time
 
@@ -782,14 +818,22 @@ class Game:
                 else:
 
                     print(
-                        "[GAME] Victory! All available levels completed."
+                        "[GAME] All available levels completed!"
                     )
 
                     self.puzzle.close()
 
                     self.active_treasure = None
 
-                    self.menu_state = "VICTORY"
+                    # Open final statistics screen.
+                    self.menu_state = "STATISTICS"
+
+                    print("========== FINAL STATISTICS ==========")
+                    print("Retries:", self.total_retries)
+                    print("Deaths:", self.total_deaths)
+                    print("Collections:", self.total_collections)
+                    print("Play Time:", self.total_play_time)
+                    print("======================================")
 
                 return
 
@@ -844,10 +888,16 @@ class Game:
                 if treasure.treasure_type == "collection":
 
                     self.treasures_collected += 1
+                    self.total_collections += 1
 
                     print(
                         "[GAME] Treasures collected:",
                         self.treasures_collected
+                    )
+
+                    print(
+                        "[STATS] Total collections:",
+                        self.total_collections
                     )
 
                 elif treasure.treasure_type == "key":
@@ -975,7 +1025,18 @@ class Game:
 
         # Menu overlay
         if self.menu_state != "PLAYING":
-            self.menu.draw(self.menu_state)
+
+            stats = {
+                "retries": self.total_retries,
+                "deaths": self.total_deaths,
+                "collections": self.total_collections,
+                "play_time": self.total_play_time
+            }
+
+            self.menu.draw(
+                self.menu_state,
+                stats
+            )
 
         pygame.display.flip()
 
