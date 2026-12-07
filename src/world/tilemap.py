@@ -58,7 +58,7 @@ class TileMap:
                         self.exit_pos = (x, y)
                     elif ch == "T":
                         self.treasure_positions.append((x, y))
-                    elif ch == "M":
+                    elif ch == "J":
                         self.monster_positions.append((x, y))
                     elif ch == "D":
                         self.spike_positions.append((x, y))

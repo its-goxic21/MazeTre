@@ -6,8 +6,10 @@ from .renderer import Renderer
 from .asset_loader import AssetLoader
 
 from world.tilemap import TileMap
+from world.levels import MONSTER_PATHS
 from entities.player import Player
 from entities.treasure import Treasure
+from entities.monster import Monster
 
 from systems.respawn import RespawnSystem
 from systems.rotation import RotationSystem
@@ -58,12 +60,14 @@ class Game:
         self.keys_collected = 0
         self.treasures_collected = 0
 
-        # Spikes (D) & Exit (E)
+        # Spikes (D) & Exit (E) & Monsters
         self.spikes = []
         self.spike_timer = 0.0
         self.spikes_active = True
         self.spike_interval = 0.8
         self.spike_cooldown = 0.0
+        self.monsters = []
+        self.monster_textures = []
 
         # Puzzle
         self.puzzle = None
@@ -365,6 +369,11 @@ class Game:
 
         self.menu_state = "MAIN_MENU"
 
+        self.monster_textures = [
+            self.assets.load_texture(f"wraith_idle_{i}", f"monsters/wraith/wraith_idle_{i}.png")
+            for i in range(1, 5)
+        ]
+
         # ======================================
         # INITIALIZE LEVEL ENTITIES
         # ======================================
@@ -447,6 +456,19 @@ class Game:
 
             # Gameplay keyboard input
             if event.type == pygame.KEYDOWN:
+
+                testing_levels = {
+                    pygame.K_8: 1,
+                    pygame.K_KP8: 1,
+                    pygame.K_9: 2,
+                    pygame.K_KP9: 2,
+                    pygame.K_0: 3,
+                    pygame.K_KP0: 3,
+                }
+
+                if event.key in testing_levels:
+                    self.set_testing_level(testing_levels[event.key])
+                    continue
 
                 # Jangan proses gerakan ketika puzzle aktif.
                 if self.puzzle.active:
@@ -554,6 +576,18 @@ class Game:
         self.menu_state = "PLAYING"
 
         print("[GAME] Level restarted!")
+
+    def set_testing_level(self, level):
+
+        self.puzzle.close()
+        self.active_treasure = None
+
+        self.level_manager.set_level(level)
+        self.build_level_entities()
+
+        self.menu_state = "PLAYING"
+
+        print(f"[GAME] Testing level set to {level}.")
 
     # ==========================================
     # PUZZLE INPUT
@@ -694,6 +728,19 @@ class Game:
         self.spikes_active = True
         self.spike_cooldown = 0.0
 
+        # Build patrolling monsters
+        self.monsters = [
+            Monster(
+                self.renderer,
+                self.tilemap,
+                self.monster_textures,
+                cfg["waypoints"],
+                loop=cfg["loop"],
+                move_interval=0.5
+            )
+            for cfg in MONSTER_PATHS.get(self.level_manager.current_level, [])
+        ]
+
     # ==========================================
     # UPDATE
     # ==========================================
@@ -718,6 +765,15 @@ class Game:
                 0.0,
                 self.spike_cooldown - delta_time
             )
+
+        # Update patrolling monsters & check collision
+        if not self.puzzle.active:
+            for monster in self.monsters:
+                monster.update(delta_time)
+                if self.spike_cooldown <= 0.0 and monster.is_colliding_with(self.player):
+                    self.spike_cooldown = 1.0
+                    self.handle_life_loss("Hit patrolling monster")
+                    return
 
         # Check spike collision
         if (
@@ -953,6 +1009,10 @@ class Game:
             # Treasures
             for treasure in self.treasures:
                 treasure.draw()
+
+            # Draw patrolling monsters
+            for monster in self.monsters:
+                monster.draw()
 
             # Player
             self.player.draw()
