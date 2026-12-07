@@ -414,15 +414,6 @@ class Game:
                 elif event.key in (pygame.K_d, pygame.K_RIGHT):
                     self.player.move(1, 0)
 
-                # Testing rotation
-                elif event.key == pygame.K_r:
-                    self.rotation_system.rotate_and_respawn()
-
-                # Testing life loss
-                elif event.key == pygame.K_k:
-                    self.handle_life_loss(
-                        "Testing player death"
-                    )
 
                 # Treasure interaction
                 elif event.key == pygame.K_e:
