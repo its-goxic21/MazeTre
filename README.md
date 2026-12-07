@@ -12,8 +12,13 @@ kunci, lalu cari pintu keluar untuk melanjutkan ke level berikutnya.
 - Cocokkan semua pasangan kartu untuk menyelesaikan puzzle. Puzzle memiliki
   tiga kesempatan; jika habis, pemain kehilangan satu nyawa.
 - Kumpulkan kunci untuk membuka jalan keluar ke level berikutnya.
-- Hindari jebakan paku yang aktif dan nonaktif secara berkala serta peti jebakan.
-- Pemain memiliki tiga nyawa. Jika semua nyawa habis, permainan dimulai ulang.
+- Hindari jebakan paku yang aktif dan nonaktif secara berkala, peti jebakan,
+  serta monster yang berpatroli.
+- Saat kehilangan nyawa dan masih punya kesempatan, labirin berputar 90°
+  searah jarum jam lalu pemain di-respawn.
+- Pemain memiliki tiga nyawa. Jika habis, level saat ini diulang; dari level
+  2 atau 3, pemain kembali ke level sebelumnya.
+- Selesaikan ketiga level untuk menang.
 
 ## Kontrol
 
@@ -22,7 +27,11 @@ kunci, lalu cari pintu keluar untuk melanjutkan ke level berikutnya.
 | `W`, `A`, `S`, `D` atau tombol panah | Bergerak |
 | `E` | Membuka peti saat berada di dekatnya |
 | Klik kiri | Memilih kartu saat puzzle aktif |
-| `Esc` | Keluar dari game |
+| Klik ikon jeda | Membuka menu jeda |
+| `Esc` | Menjeda permainan atau melanjutkan dari menu jeda |
+
+Dari menu utama, tekan `Esc` untuk keluar. Saat berada di layar instruksi,
+tekan `Esc` untuk kembali ke menu utama.
 
 ## Persyaratan
 
