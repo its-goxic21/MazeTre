@@ -124,7 +124,7 @@ class Treasure:
 
     def draw(self):
 
-        if self.collected or self.texture is None:
+        if self.texture is None:
             return
 
         screen_col, screen_row = self.tilemap.world_to_screen(
