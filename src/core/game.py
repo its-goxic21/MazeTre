@@ -76,6 +76,18 @@ class Game:
         self.monsters = []
         self.monster_textures = []
 
+        # Effects & Popups
+        self.respawn_effect_textures = []
+        self.collection_effect_textures = []
+        self.spawn_anim_timer = 0.0
+        self.spawn_anim_duration = 0.6
+        self.item_anim_timer = 0.0
+        self.item_anim_duration = 0.6
+        self.item_anim_pos = None
+        self.popup_timer = 0.0
+        self.popup_text = ""
+        self.popup_texture = None
+
         # Puzzle
         self.puzzle = None
 
@@ -378,6 +390,19 @@ class Game:
 
         self.monster_textures = [
             self.assets.load_texture(f"wraith_idle_{i}", f"monsters/wraith/wraith_idle_{i}.png")
+            for i in range(1, 5)
+        ]
+
+        self.treasure_textures["open"] = self.assets.load_texture(
+            "chest_open",
+            "treasures/chest_open.png"
+        )
+        self.respawn_effect_textures = [
+            self.assets.load_texture(f"respawn_effect_{i}", f"effects/respawn_effect_{i}.png")
+            for i in range(1, 5)
+        ]
+        self.collection_effect_textures = [
+            self.assets.load_texture(f"collection_effect_{i}", f"effects/collection_effect_{i}.png")
             for i in range(1, 5)
         ]
 
@@ -773,6 +798,8 @@ class Game:
             for cfg in MONSTER_PATHS.get(self.level_manager.current_level, [])
         ]
 
+        self.spawn_anim_timer = self.spawn_anim_duration
+
     # ==========================================
     # UPDATE
     # ==========================================
@@ -785,6 +812,13 @@ class Game:
         # Count active gameplay time only.
         # Pause and menu time are excluded.
         self.total_play_time += delta_time
+
+        if self.spawn_anim_timer > 0.0:
+            self.spawn_anim_timer = max(0.0, self.spawn_anim_timer - delta_time)
+        if self.item_anim_timer > 0.0:
+            self.item_anim_timer = max(0.0, self.item_anim_timer - delta_time)
+        if self.popup_timer > 0.0:
+            self.popup_timer = max(0.0, self.popup_timer - delta_time)
 
         # Update spike 0.8s toggle
         self.spike_timer += delta_time
@@ -940,11 +974,17 @@ class Game:
                 treasure = self.active_treasure
 
                 treasure.complete_puzzle(True)
+                treasure.texture = self.treasure_textures["open"]
 
                 if treasure.treasure_type == "collection":
 
                     self.treasures_collected += 1
                     self.total_collections += 1
+                    self.item_anim_timer = self.item_anim_duration
+                    self.item_anim_pos = (treasure.grid_x, treasure.grid_y)
+                    self.popup_timer = 1.5
+                    self.popup_text = "COLLECTION FOUND!"
+                    self.popup_texture = self.puzzle_card_textures.get("gem")
 
                     print(
                         "[GAME] Treasures collected:",
@@ -959,6 +999,11 @@ class Game:
                 elif treasure.treasure_type == "key":
 
                     self.keys_collected += 1
+                    self.item_anim_timer = self.item_anim_duration
+                    self.item_anim_pos = (treasure.grid_x, treasure.grid_y)
+                    self.popup_timer = 1.5
+                    self.popup_text = "KEY FOUND!"
+                    self.popup_texture = self.puzzle_card_textures.get("key")
 
                     print(
                         "[GAME] Keys collected:",
@@ -966,6 +1011,11 @@ class Game:
                     )
 
                 elif treasure.treasure_type == "trap":
+
+                    self.popup_timer = 1.8
+                    self.popup_text = "ANDA TERKENA JEBAKAN!"
+                    self.popup_texture = self.puzzle_card_textures.get("trap")
+                    self.spawn_anim_timer = self.spawn_anim_duration
 
                     print(
                         "[GAME] Trap treasure activated!"
@@ -1066,6 +1116,37 @@ class Game:
 
             # Player
             self.player.draw()
+
+            # Draw spawn animation over player
+            if self.spawn_anim_timer > 0.0 and self.respawn_effect_textures:
+                progress = 1.0 - (self.spawn_anim_timer / self.spawn_anim_duration)
+                idx = min(len(self.respawn_effect_textures) - 1, int(progress * len(self.respawn_effect_textures)))
+                ts = self.tilemap.tile_size
+                px = self.tilemap.offset_x + self.player.grid_x * ts
+                py = self.tilemap.offset_y + self.player.grid_y * ts
+                self.renderer.draw_texture(self.respawn_effect_textures[idx], px, py, ts, ts)
+
+            # Draw collection/key effect over treasure
+            if self.item_anim_timer > 0.0 and self.item_anim_pos and self.collection_effect_textures:
+                progress = 1.0 - (self.item_anim_timer / self.item_anim_duration)
+                idx = min(len(self.collection_effect_textures) - 1, int(progress * len(self.collection_effect_textures)))
+                sx, sy = self.tilemap.world_to_screen(*self.item_anim_pos)
+                ts = self.tilemap.tile_size
+                px = self.tilemap.offset_x + sx * ts
+                py = self.tilemap.offset_y + sy * ts
+                self.renderer.draw_texture(self.collection_effect_textures[idx], px, py, ts, ts)
+
+            # Draw auto-hide center popup
+            if self.popup_timer > 0.0 and self.popup_text:
+                box_w, box_h = 340, 110
+                bx = (self.width - box_w) // 2
+                by = (self.height - box_h) // 2
+                self.renderer.draw_rectangle(bx, by, box_w, box_h, (0.08, 0.08, 0.12, 0.9))
+                if self.popup_texture is not None:
+                    self.renderer.draw_texture(self.popup_texture, bx + 20, by + 25, 60, 60)
+                    self.menu._text(self.popup_text, bx + 95, by + 44, self.menu.stat_font)
+                else:
+                    self.menu._text(self.popup_text, bx + 30, by + 44, self.menu.stat_font)
 
             # HUD
             self.hud.draw(
